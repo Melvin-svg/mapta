@@ -1,0 +1,54 @@
+# Target manifest consumed by sandbox/policies.py on every tool call.
+# This is the allowlist source of truth for this target — not cached at job
+# start; the policy layer re-reads (or re-checks against) this on each call.
+
+target_id: juice-shop
+base_url: ${JUICE_SHOP_BASE_URL}
+
+allowed_hosts:
+  - localhost:3000
+  - juice-shop:3000
+
+canary:
+  base_url: ${CANARY_BASE_URL}
+  allowed_hosts:
+    - localhost:8888
+    - canary:8888
+
+categories:
+  - authorization
+  - injection
+  - misconfiguration
+  - info_exposure
+  - ssrf
+  - xss
+
+# Pre-registered sensitive markers for the info_exposure oracle. These are
+# values that should never legitimately appear in an unauthenticated response;
+# their presence is the checkable PASS signal (§25.2 Gap 2).
+sensitive_markers:
+  - "-----BEGIN RSA PRIVATE KEY-----"
+  - "MAPTA_LAB_TEST_SECRET_TOKEN"
+
+# Payload-class allowlist per category, enforced by tools/registry.py before
+# a state-changing test is permitted to run.
+payload_classes:
+  injection:
+    - sql_boolean
+    - sql_time
+    - nosql_operator
+  xss:
+    - reflected_script_tag
+    - stored_script_tag
+  ssrf:
+    - canary_callback_url
+  authorization:
+    - idor_object_id
+    - role_escalation_header
+  misconfiguration:
+    - default_credentials
+    - debug_endpoint_probe
+
+rate_limit:
+  requests_per_second: 5
+  burst: 10

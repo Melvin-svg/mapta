@@ -1,0 +1,45 @@
+version: "3.9"
+
+# Per-assessment sandbox network: only the target and the canary/OOB-callback
+# container are reachable from the tool layer. No other egress is granted.
+# sandbox/docker.py provisions one of these stacks per job with a unique
+# project name (assessment-<id>); this file is the local dev/default stack
+# used when running a single assessment by hand.
+
+networks:
+  mapta-sandbox:
+    driver: bridge
+    internal: false  # juice-shop needs no external egress; canary needs to accept inbound only
+
+services:
+  juice-shop:
+    image: bkimminich/juice-shop:latest
+    container_name: mapta-target-juice-shop
+    ports:
+      - "3000:3000"
+    networks:
+      - mapta-sandbox
+    restart: unless-stopped
+
+  canary:
+    build: ./targets/juice-shop/canary
+    container_name: mapta-canary
+    ports:
+      - "8888:8888"
+    networks:
+      - mapta-sandbox
+    restart: unless-stopped
+
+  api:
+    build: .
+    container_name: mapta-api
+    env_file: .env
+    depends_on:
+      - juice-shop
+      - canary
+    ports:
+      - "8000:8000"
+    networks:
+      - mapta-sandbox
+    volumes:
+      - ./:/app
